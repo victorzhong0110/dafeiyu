@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StatusEffectDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/status_effect.gd" id="1_status"]
+
+[resource]
+script = ExtResource("1_status")
+kind = 9
+display_name = "冷启动"
+duration = 2.2
+magnitude = 1.0
+implemented = true
+note = "开局短时间降低移速和射速。"

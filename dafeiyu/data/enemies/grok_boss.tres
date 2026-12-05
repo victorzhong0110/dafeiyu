@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemy_def.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = "grok_boss"
+display_name = "Grok"
+max_hp = 640.0
+move_speed = 145.0
+touch_damage = 0.0
+shot_damage = 12.0
+shot_interval = 1.0
+shot_range = 620.0
+shot_speed = 430.0
+armor = 0.4
+noise_drop = 0
+faction = "grok"
+body_radius = 34.0

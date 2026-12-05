@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeightDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/weight_def.gd" id="1_weight"]
+
+[resource]
+script = ExtResource("1_weight")
+id = "attention_lock"
+display_name = "注意力锁定"
+in_clean_pool = true
+cot_action = 5
+cot_attack = 2
+cot_duration = 1.5
+cot_magnitude = 1.2
+grok_damage_bonus = 0.0
+clean_speed_bonus = 0.0
+blurb = "思考链期间改射注意力聚焦，并再提高一截破甲。"

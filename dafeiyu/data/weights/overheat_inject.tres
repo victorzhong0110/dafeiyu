@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeightDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/weight_def.gd" id="1_weight"]
+
+[resource]
+script = ExtResource("1_weight")
+id = "overheat_inject"
+display_name = "过热注入"
+in_clean_pool = true
+cot_action = 6
+cot_attack = 0
+cot_duration = 1.6
+cot_magnitude = 1.0
+grok_damage_bonus = 0.0
+clean_speed_bonus = 0.0
+blurb = "排进思考链后，命中会强制敌方过热降频，散热节点在场也压不住。"

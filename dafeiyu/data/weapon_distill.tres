@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/weapon_config.gd" id="1_weapon"]
+[ext_resource type="Resource" path="res://data/attacks/autoregressive.tres" id="2_auto"]
+[ext_resource type="Resource" path="res://data/attacks/multi_head.tres" id="3_multi"]
+[ext_resource type="Resource" path="res://data/attacks/attention.tres" id="4_focus"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_name = "蒸馏枪"
+base_fire_interval = 0.15
+base_damage = 10.0
+attacks = Array[Resource]([ExtResource("2_auto"), ExtResource("3_multi"), ExtResource("4_focus")])

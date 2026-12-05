@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EngineeringNodeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/node_def.gd" id="1_node"]
+
+[resource]
+script = ExtResource("1_node")
+role = 1
+display_name = "散热节点"
+mark = "热"
+max_hp = 150.0
+armor = 0.22
+color = Color(0.35, 0.82, 0.95, 1)
+effect_line = "散热节点瓦解 · 持续攻击会过热降频"

@@ -1,0 +1,45 @@
+; 《大肥鱼》灰盒内核。Compatibility 渲染器，便于以后导出 Web 与桌面端。
+
+config_version=5
+
+[application]
+
+config/name="大肥鱼"
+config/description="灰盒内核 · 第一章 Grok 三节点战场"
+run/main_scene="res://scenes/graybox_room.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.07, 0.08, 0.1, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+GameEvents="*res://src/core/game_events.gd"
+GameState="*res://src/core/game_state.gd"
+AffixSystem="*res://src/core/affix_system.gd"
+CotOrchestrator="*res://src/core/cot_orchestrator.gd"
+UiFont="*res://src/ui/ui_font.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[layer_names]
+
+2d_physics/layer_1="world"
+2d_physics/layer_2="player"
+2d_physics/layer_3="enemy"
+2d_physics/layer_4="player_shot"
+2d_physics/layer_5="enemy_shot"
+2d_physics/layer_6="pickup"
+2d_physics/layer_7="structure"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.07, 0.08, 0.1, 1)

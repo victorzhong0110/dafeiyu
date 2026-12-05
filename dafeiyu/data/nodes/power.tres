@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EngineeringNodeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/node_def.gd" id="1_node"]
+
+[resource]
+script = ExtResource("1_node")
+role = 0
+display_name = "供电节点"
+mark = "电"
+max_hp = 150.0
+armor = 0.22
+color = Color(0.95, 0.78, 0.25, 1)
+effect_line = "供电节点瓦解 · 产怪与火力下降"

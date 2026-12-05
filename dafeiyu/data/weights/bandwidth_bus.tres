@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeightDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/weight_def.gd" id="1_weight"]
+[ext_resource type="Script" path="res://src/core/stat_block.gd" id="2_stat"]
+
+[sub_resource type="Resource" id="Stat_delta"]
+script = ExtResource("2_stat")
+context_capacity = 0.0
+throughput = 0.0
+quant_precision = 0.0
+memory_bandwidth = 0.22
+
+[resource]
+script = ExtResource("1_weight")
+id = "bandwidth_bus"
+display_name = "带宽总线"
+stat_delta = SubResource("Stat_delta")
+in_clean_pool = true
+cot_action = 4
+cot_attack = 0
+cot_duration = 1.4
+cot_magnitude = 1.65
+grok_damage_bonus = 0.0
+clean_speed_bonus = 0.0
+blurb = "挂载提高移速，并加长武器槽与思考链。链上触发一次冲刺。"

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="BattlefieldConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/battlefield_config.gd" id="1_field"]
+
+[resource]
+script = ExtResource("1_field")
+arena_size = Vector2(2400, 1600)
+player_spawn = Vector2(0, 90)
+colossus_spawn = Vector2(0, -50)
+boss_spawn = Vector2(0, -300)
+power_spawn = Vector2(-360, -150)
+cooling_spawn = Vector2(360, -150)
+switch_spawn = Vector2(0, 320)
+spawn_interval = 1.9
+spawn_batch = 2
+max_bots = 14
+power_up_spawn_scale = 1.0
+power_down_spawn_scale = 2.5
+power_down_attack_scale = 1.8
+overheat_buildup = 3.0
+overheat_stall = 2.4
+flank_radius = 200.0
+volley_interval = 1.45
+noise_per_weight = 6.0
+clean_rate = 1.25
+active_clean_chunk = 3.0
+active_clean_cooldown = 0.4
+residual_bots = 8

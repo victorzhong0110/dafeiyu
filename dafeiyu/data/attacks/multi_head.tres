@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AttackProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/attack_profile.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 1
+display_name = "并行多头"
+pellets = 5
+spread_degrees = 34.0
+damage_scale = 0.34
+fire_interval_scale = 2.6
+projectile_speed = 740.0
+pierce = 0
+armor_pierce = 0.0
+streak_step = 0.0
+streak_cap = 1.0
+lifetime = 0.7
+structure_bonus = 0.0
+beam_range = 0.0
+projectile_length = 10.0
+color = Color(0.55, 0.95, 0.42, 1)

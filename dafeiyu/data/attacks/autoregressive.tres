@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AttackProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/attack_profile.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 0
+display_name = "自回归连射"
+pellets = 1
+spread_degrees = 1.2
+damage_scale = 0.8
+fire_interval_scale = 0.9
+projectile_speed = 820.0
+pierce = 0
+armor_pierce = 0.0
+streak_step = 0.2
+streak_cap = 2.3
+lifetime = 0.75
+structure_bonus = 0.0
+beam_range = 0.0
+projectile_length = 14.0
+color = Color(1, 0.92, 0.5, 1)

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StatBlock" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/stat_block.gd" id="1_stat"]
+
+[resource]
+script = ExtResource("1_stat")
+context_capacity = 120.0
+throughput = 1.0
+quant_precision = 0.62
+memory_bandwidth = 1.0

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AttackProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/attack_profile.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+id = 2
+display_name = "注意力聚焦"
+pellets = 1
+spread_degrees = 0.0
+damage_scale = 2.5
+fire_interval_scale = 3.4
+projectile_speed = 1100.0
+pierce = 6
+armor_pierce = 0.82
+streak_step = 0.0
+streak_cap = 1.0
+lifetime = 0.12
+structure_bonus = 0.5
+beam_range = 940.0
+projectile_length = 18.0
+color = Color(0.45, 0.95, 1, 1)

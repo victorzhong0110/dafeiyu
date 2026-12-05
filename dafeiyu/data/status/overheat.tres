@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StatusEffectDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/status_effect.gd" id="1_status"]
+
+[resource]
+script = ExtResource("1_status")
+kind = 0
+display_name = "过热降频"
+duration = 2.4
+magnitude = 1.0
+implemented = true
+note = "冷却停滞。散热节点瓦解后的持续攻击，或思考链过热注入，都会挂上它。"

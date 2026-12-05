@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeightDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/weight_def.gd" id="1_weight"]
+[ext_resource type="Script" path="res://src/core/stat_block.gd" id="2_stat"]
+
+[sub_resource type="Resource" id="Stat_delta"]
+script = ExtResource("2_stat")
+context_capacity = 0.0
+throughput = 0.22
+quant_precision = 0.0
+memory_bandwidth = 0.0
+
+[resource]
+script = ExtResource("1_weight")
+id = "throughput_core"
+display_name = "吞吐核"
+stat_delta = SubResource("Stat_delta")
+in_clean_pool = true
+cot_action = 2
+cot_attack = 0
+cot_duration = 1.5
+cot_magnitude = 1.85
+grok_damage_bonus = 0.0
+clean_speed_bonus = 0.0
+blurb = "挂载提高射速和清洗速度。排进思考链时短时间加快射击。"

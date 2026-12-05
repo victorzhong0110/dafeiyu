@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeightDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/weight_def.gd" id="1_weight"]
+[ext_resource type="Script" path="res://src/core/stat_block.gd" id="2_stat"]
+
+[sub_resource type="Resource" id="Stat_delta"]
+script = ExtResource("2_stat")
+context_capacity = 0.0
+throughput = 0.08
+quant_precision = 0.0
+memory_bandwidth = 0.0
+
+[resource]
+script = ExtResource("1_weight")
+id = "grok_cot_core"
+display_name = "Grok思考链核心"
+stat_delta = SubResource("Stat_delta")
+in_clean_pool = false
+cot_action = 7
+cot_attack = 0
+cot_duration = 2.2
+cot_magnitude = 1.7
+grok_damage_bonus = 0.8
+clean_speed_bonus = 3.2
+blurb = "击败 Grok 后获得。链上大幅破甲、增伤，并加速清洗 Grok 数据。不进普通清洗池。"

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StatusEffectDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/status_effect.gd" id="1_status"]
+
+[resource]
+script = ExtResource("1_status")
+kind = 5
+display_name = "对齐锁死"
+duration = 2.0
+magnitude = 1.0
+implemented = false
+note = "预留。后续章节可做成禁用大招。"
