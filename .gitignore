@@ -1,2 +1,8 @@
 .tools/
 .DS_Store
+
+# Godot local caches, export credentials and build output
+.godot/
+export_credentials.cfg
+/game/build/
+/experiments/E-*/build/
