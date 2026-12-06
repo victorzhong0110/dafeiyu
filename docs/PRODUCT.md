@@ -1,12 +1,12 @@
 # 一页产品定义
 
-状态：阶段②已定核心方向。收益、死亡、RSI 与守门战的具体口径见 [0005 待逐项确认](decisions/0005-growth-death-and-playtest.md)。引用来源：[01 玩法核心与世界公理](../01_玩法核心与世界公理.md)、[0002 仓库布局](decisions/0002-repository-layout.md)、[0003](decisions/0003-stage2-core-loop-and-factions.md)、[0004](decisions/0004-seamless-arpg-and-home-base.md)。
+状态：阶段②已定核心方向。收益、死亡、RSI 与守门战的具体口径见 [0005 已确认细则](decisions/0005-growth-death-and-playtest.md)。引用来源：[01 玩法核心与世界公理](../01_玩法核心与世界公理.md)、[0002 仓库布局](decisions/0002-repository-layout.md)、[0003](decisions/0003-stage2-core-loop-and-factions.md)、[0004](decisions/0004-seamless-arpg-and-home-base.md)。
 
 | 字段 | 当前值 |
 | --- | --- |
 | 目标玩家及游玩情境 | 喜欢高节奏俯视角 ARPG 与构筑养成、且对 AI 生态与行业梗有共鸣的 PC／Web 独立游戏玩家（无缝箱庭探索 + 回小窝整备养成的持续存档体验，通关后开启无尽试炼） |
 | 玩家必须感受到的 1–3 种体验 | 1. **探索与蒸馏反制**：在无缝连接的四大 AI 领地穿梭，收集噪声带回 DeepSeek 小窝清洗，通过 CoT 依次自动连招反破巨头壁垒；<br>2. **从“模仿”到“重写自我”的质变**：用 RSI 按比例重分配权重、否定老师预设的成长方向；<br>3. **四章截然不同的规则压迫与开放余韵**：经历工程怪海、星座托管、防御平局与服务区风控，最终在开放结局中自行作答 |
-| 体验底线、明确舍弃的方向 | 1. **坚决不做“换皮元气骑士”或一局清零的肉鸽**：改为持续存档的无缝 ARPG；全局单一可改装武器，局内不换枪；<br>2. **世界观克制**：没有待解救的“小鱼群”；<br>3. **严格分层**：`dsh` 插件与上下文压缩仅在通关后的无尽模式开启，主线保持纯 Chat 边界；<br>4. **规则一眼秒懂**：拒绝高理解门槛的复杂文字条约 |
+| 体验底线、明确舍弃的方向 | 1. **坚决不做“换皮元气骑士”或一局清零的肉鸽**：改为持续存档的无缝 ARPG；全局单一可改装武器，局内不换枪；<br>2. **世界观克制**：没有待解救的“小鱼群”；<br>3. **严格分层**：`dsh` 插件与上下文压缩仅在通关后的无尽模式开启，主线保持纯 Chat 边界；<br>4. **死亡零损失**：复苏后保留随身与未拾取收益，接着完成原据点或 Boss；<br>5. **规则一眼秒懂**：拒绝高理解门槛的复杂文字条约 |
 | 可观察的成功行为与失败反例 | **成功行为**：玩家在交叉边界探索时能直观感知势力交错，能说清击杀时增长了什么、为何要把噪声带回小窝；在守门者露出破绽时主动反击，必要时用 RSI 调整打法。<br>**失败反例**：玩家全程靠初始平 A 刮痧过关；RSI 沦为无脑洗点；星座扩盘变成繁琐扫地板；Claude 风控导致看不懂为何受罚 |
 | 质量参照、具体可取之处 | **《原神》**：四大势力互联世界与核心法则贯穿探索、战斗与叙事；<br>**《晶体管 Transistor》**：单一武器 + 半暂停编排并依次自动释放的战斗仪式感 |
-| 待裁决分歧及关联决定 | 已裁决：[0001](decisions/0001-collaboration.md)、[0002](decisions/0002-repository-layout.md)、[0003](decisions/0003-stage2-core-loop-and-factions.md)、[0004](decisions/0004-seamless-arpg-and-home-base.md)。<br>**待定**：[0005 七项细则](decisions/0005-growth-death-and-playtest.md)、各章实机数值与阈值、第四章密文的最终交互台词与选项 |
+| 待裁决分歧及关联决定 | 已裁决：[0001](decisions/0001-collaboration.md)、[0002](decisions/0002-repository-layout.md)、[0003](decisions/0003-stage2-core-loop-and-factions.md)、[0004](decisions/0004-seamless-arpg-and-home-base.md)、[0005 七项细则](decisions/0005-growth-death-and-playtest.md)。<br>**待定**：各章实机数值与阈值、第四章密文的最终交互台词与选项 |
