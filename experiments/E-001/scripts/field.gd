@@ -1,32 +1,22 @@
 extends Node2D
+## Composition root. Routes input and connects simulation, storage and UI.
 const State = preload("res://scripts/run_state.gd")
 const Slots = preload("res://scripts/slots.gd")
-const MapView = preload("res://scripts/map_view.gd")
-const RULES = preload("res://data/m1.tres")
-const HOME := State.HOME
-const ANCHOR := State.ANCHOR
-const BOT := Vector2(1050, 275)
-const RELAY := Vector2(1290, 350)
-const HAZARD := Vector2(1460, 255)
-const TARGET := Vector2(1570, 410)
-const BOUNDARY := 650.0
-const LOOT := [Vector2(998, 294), Vector2(1110, 332)]
-const WORLD_WIDTH := 1780.0
-
+const World = preload("res://scripts/world/world.gd")
+const Home = preload("res://scripts/world/home_base.gd")
+const Weapon = preload("res://scripts/combat/weapon.gd")
+const Chain = preload("res://scripts/combat/cot_scheduler.gd")
+const Stats = State.Stats
 var slots := Slots.new()
 var run: State
+var world := World.new()
+var home := Home.new()
+var weapon := Weapon.new()
+var cot := Chain.new()
 var active_slot := -1
 var menu := true
+var editing_rsi := false
 var storage_error := ""
-var aim := Vector2.RIGHT
-var cooldown := 0.0
-var enemy_wait := 1.0
-var warning := -1.0
-var locked_aim := Vector2.ZERO
-var hazard_timer := 0.0
-var target_flash := 0.0
-var hit_flash := 0.0
-var lines: Array[Dictionary] = []
 var hint := ""
 var hint_time := 0.0
 var position_timer := 0.0
@@ -35,52 +25,65 @@ var last_saved_pos := Vector2.ZERO
 @onready var camera: Camera2D = $Camera
 
 func _ready() -> void:
+	add_child(world)
+	weapon.launched.connect(world.flight.launch)
+	weapon.overloaded.connect(func():
+		world.player_status.apply("oom")
+		announce("显存溢出 · 等待武器冷却"))
+	world.changed.connect(persist)
+	world.notice.connect(announce)
+	world.revived.connect(clear_controls)
 	hud.bind(self)
 	show_menu()
+
+func close_editors() -> void:
+	cot.cancel()
+	world.player_status.remove("thinking")
+	editing_rsi = false
+	hud.close_panels()
+
+func clear_controls() -> void:
+	close_editors()
+	weapon.cooldown = 0.0
+	weapon.load_units = 0.0
+
+func _exit_tree() -> void:
+	cot.cancel()
 
 func show_menu() -> void:
 	if active_slot >= 0 and not persist():
 		return
+	clear_controls()
 	menu = true
 	hud.show_slots()
-	queue_redraw()
 
 func open_slot(slot: int, fresh: bool = false) -> bool:
+	if slot < 0 or slot >= hud.SLOT_NAMES.size():
+		return false
 	var next := State.new()
-	var result := OK
-	if fresh:
-		next.cleaning_unlocked = slot != 2
-	else:
-		result = slots.load_into(slot, next)
-	if result != OK and result != ERR_FILE_NOT_FOUND:
-		hud.menu_error("存档读取失败。可返回选择其他档，或确认重新开始。")
+	var result := ERR_FILE_NOT_FOUND if fresh else slots.load_into(slot, next)
+	if result == ERR_FILE_NOT_FOUND:
+		next.seed(slot)
+	elif result != OK:
+		hud.menu_error("存档读取失败，可选其他档或确认重新开始")
 		return false
 	result = slots.save(slot, next)
 	if result != OK:
 		hud.menu_error("存档写入失败：" + error_string(result))
 		return false
+	clear_controls()
 	run = next
 	active_slot = slot
 	menu = false
+	world.bind(run)
+	home.selection = "parallel"
 	storage_error = ""
 	last_saved_pos = run.at
-	reset_transients()
 	hud.show_play()
 	update_camera()
-	announce("沿东侧通路进入 Grok 前哨")
+	announce(["向东进入 Grok 前哨","满包后拆中继，再走进过载区","清洗锁定，可先带回噪声","按 Tab 编排思考链，数字键加入词条","小窝内按 R 编辑权重与未来成长","向东击败哨兵，带回噪声开启清洗支线"][slot])
 	hud.refresh()
-	queue_redraw()
 	return true
-
-func reset_transients() -> void:
-	warning = -1
-	enemy_wait = 1
-	hazard_timer = 0
-	cooldown = 0
-	lines.clear()
-	aim = Vector2.RIGHT
-	hit_flash = 0
-	target_flash = 0
 
 func persist() -> bool:
 	var err := slots.save(active_slot, run)
@@ -95,195 +98,105 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT] and active_slot >= 0 and not menu:
 		persist()
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and not menu:
+func _input(event: InputEvent) -> void:
+	if menu or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	var used := true
+	match event.keycode:
+		KEY_ESCAPE:
+			if cot.editing or editing_rsi:
+				close_editors()
+			else:
+				show_menu()
+		KEY_TAB:
+			if not editing_rsi: toggle_chain()
+		KEY_R:
+			if not cot.editing and not cot.running: toggle_rsi()
+		_:
+			used = false
+	if used:
+		get_viewport().set_input_as_handled()
+		return
+	if cot.editing:
+		if event.keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
+			var index: int = event.keycode - KEY_1
+			if index < cot.palette.size(): cot.append(cot.palette[index])
+		elif event.keycode == KEY_BACKSPACE:
+			cot.undo()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+	elif not editing_rsi:
 		match event.keycode:
-			KEY_ESCAPE: show_menu()
 			KEY_E: interact()
+			KEY_F: home.cycle(run)
+			KEY_Q:
+				if active_slot == 5 and home.turn_in(run):
+					announce("清洗支线已完成")
+					persist()
+
+func toggle_chain() -> void:
+	if cot.editing:
+		cot.release()
+		world.player_status.remove("thinking")
+		hud.close_panels()
+	elif cot.begin(run.cot_unlocked(), run.learned, Stats.queue_size(run.stats), Stats.interval(run.stats)):
+		world.player_status.apply("thinking")
+		hud.show_chain()
+	elif not run.cot_unlocked():
+		announce("击败 Grok 后解锁思考链")
+
+func toggle_rsi() -> void:
+	if editing_rsi:
+		editing_rsi = false
+		hud.close_panels()
+	elif home.in_range(run) and run.rsi.enabled():
+		editing_rsi = true
+		hud.show_rsi()
+	else:
+		announce("RSI 需解锁，并在小窝整备台使用")
+
+func fire(direction: Vector2, id: String = "") -> bool:
+	if world.player_status.factor("clock") == 0:
+		return false
+	return weapon.fire(run.at, direction, run.mounted if id.is_empty() else id, run.stats, world.player_status.factor("spread"))
+
+func interact() -> void:
+	var message := home.operate(run)
+	if not message.is_empty():
+		announce(message)
+		persist()
+	else:
+		world.interact()
 
 func _physics_process(delta: float) -> void:
 	if menu:
 		return
-	var move := Vector2(
-		float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
-		float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
-	var speed := float(RULES.base_speed) + 3.0 * int(run.stats["显存带宽"])
-	run.at += move.normalized() * speed * delta
-	run.at = run.at.clamp(Vector2(45, 150), Vector2(WORLD_WIDTH - 45, 490))
+	if not editing_rsi and not cot.editing:
+		var move := Input.get_vector("walk_left","walk_right","walk_up","walk_down")
+		world.walk(move, delta)
 	update_camera()
 	var cursor := get_global_mouse_position() - run.at
 	if cursor.length_squared() > 1:
-		aim = cursor.normalized()
-	cooldown = maxf(0, cooldown - delta)
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		fire(aim)
-	if not run.anchor_lit and run.at.distance_to(ANCHOR) < 60:
-		run.anchor_lit = true
-		persist()
-		announce("边界锚点已激活 · New Chat 在此复苏")
-	update_loot()
-	enemy_step(delta)
-	if run.at.distance_to(HAZARD) < 62:
-		hazard_timer += delta
-		if hazard_timer >= 0.64:
-			hazard_timer = 0
-			take_damage(RULES.hazard_damage)
-	else:
-		hazard_timer = 0
-	update_fx(delta)
+		world.aim = cursor.normalized()
+	weapon.tick(delta * world.player_status.factor("clock"))
+	if cot.running:
+		cot.tick(delta, func(id): return fire(world.aim, id))
+	elif not cot.editing and not editing_rsi and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		fire(world.aim)
+	world.tick(delta)
+	hint_time = maxf(0, hint_time - delta)
 	position_timer += delta
-	if position_timer >= 1:
+	if position_timer >= 1.0:
 		position_timer = 0
-		if run.at != last_saved_pos:
-			persist()
+		if run.at != last_saved_pos: persist()
 	hud.refresh()
-	queue_redraw()
 
 func update_camera() -> void:
 	var half_width := get_viewport_rect().size.x * 0.5
-	camera.position = Vector2(clampf(run.at.x + 120, half_width, maxf(half_width, WORLD_WIDTH - half_width)), 304)
+	camera.position = Vector2(clampf(run.at.x + 120, half_width, maxf(half_width, World.WORLD_WIDTH - half_width)), 304)
 	camera.force_update_scroll()
 
-func update_loot() -> void:
-	for i in LOOT.size():
-		if run.packets[i] > 0 and run.at.distance_to(LOOT[i]) < 27:
-			var qty := run.collect(i)
-			if qty > 0:
-				persist()
-				announce("已拾取 %d 份噪声 · 回窝后可存入" % qty)
-
-func enemy_step(delta: float) -> void:
-	if run.bot_hp == 0 or run.at.distance_to(BOT) > 345:
-		warning = -1
-		enemy_wait = 0.75
-		return
-	if warning >= 0:
-		warning -= delta
-		if warning <= 0:
-			warning = -1
-			enemy_wait = 1.1
-			var end := BOT + BOT.direction_to(locked_aim) * 355
-			add_line(BOT, end, Color("#ff7564"))
-			if distance_to_ray(run.at, BOT, end) < 18:
-				take_damage(RULES.beam_damage)
-	else:
-		enemy_wait -= delta
-		if enemy_wait <= 0:
-			locked_aim = run.at
-			warning = RULES.warning_time
-
-func take_damage(amount: int) -> void:
-	run.hp = maxi(0, run.hp - amount)
-	hit_flash = 0.18
-	if run.hp == 0:
-		var qty := run.respawn()
-		reset_transients()
-		update_camera()
-		announce("New Chat · %d 份地面噪声已寄存，随身与据点进度已保留" % qty, 5)
-	persist()
-
-static func distance_to_ray(point: Vector2, start: Vector2, end: Vector2) -> float:
-	return point.distance_to(Geometry2D.get_closest_point_to_segment(point, start, end))
-
-func fire(direction: Vector2) -> void:
-	if cooldown > 0 or direction.is_zero_approx():
-		return
-	cooldown = float(RULES.base_cooldown) / (1.0 + int(run.stats["算力吞吐"]) * 0.06)
-	var forward := direction.normalized()
-	if run.equipped:
-		shoot_ray(forward.rotated(-0.055))
-		shoot_ray(forward.rotated(0.055))
-	else:
-		shoot_ray(forward)
-
-func shoot_ray(direction: Vector2) -> void:
-	var start := run.at
-	var end := start + direction * float(RULES.shot_range)
-	var closest := ""
-	var nearest_distance := INF
-	for item in [["bot", BOT, run.bot_hp > 0], ["relay", RELAY, run.relay_hp > 0], ["target", TARGET, true]]:
-		var point: Vector2 = item[1]
-		if not item[2] or distance_to_ray(point, start, end) > 26:
-			continue
-		var distance := start.distance_to(point)
-		if distance < nearest_distance:
-			nearest_distance = distance
-			closest = item[0]
-	if closest != "":
-		end = start + direction * nearest_distance
-	var damage := 1 + int(int(run.stats["参数规模"]) / 3.0)
-	match closest:
-		"bot":
-			run.hit_bot(damage)
-			if run.bot_hp == 0:
-				warning = -1
-				announce("蒸馏 +%d 基础点 · 靠近地面噪声拾取" % run.total_points(), 4)
-			persist()
-		"relay":
-			run.relay_hp = maxi(0, run.relay_hp - damage)
-			if run.relay_hp == 0:
-				announce("中继已拆 · 据点进度已记录")
-			persist()
-		"target":
-			target_flash = 0.24
-			if run.equipped and not run.module_tried:
-				run.module_tried = true
-				persist()
-				announce("并行双束命中标靶")
-	add_line(start + direction * 15, end, Color("#fbca67") if run.equipped else Color("#8de5db"))
-
-
-func add_line(a: Vector2, b: Vector2, color: Color) -> void:
-	lines.append({"a": a, "b": b, "color": color, "life": 0.13})
-
-func update_fx(delta: float) -> void:
-	for i in range(lines.size() - 1, -1, -1):
-		lines[i].life -= delta
-		if lines[i].life <= 0:
-			lines.remove_at(i)
-	target_flash = maxf(0, target_flash - delta)
-	hit_flash = maxf(0, hit_flash - delta)
-	hint_time = maxf(0, hint_time - delta)
-
-func announce(message: String, duration: float = 3.0) -> void:
+func announce(message: String) -> void:
 	hint = message
-	hint_time = duration
-
-func at_home() -> bool:
-	return run.at.distance_to(HOME) < 88
-
-func interact() -> void:
-	if not at_home():
-		return
-	if run.bag > 0:
-		announce("已存入小窝：%d 份噪声" % run.deposit())
-	elif not run.module_owned:
-		if run.clean():
-			announce("清洗完成 · 获得并行双束，按 E 装配")
-		elif not run.cleaning_unlocked:
-			announce("未解锁清洗 · 噪声已安全存放")
-		else:
-			announce("并行双束需要 %d 份库存噪声" % RULES.module_cost)
-	elif run.toggle_module():
-		announce("已装配并行双束" if run.equipped else "已卸下并行双束")
-	persist()
-
-func goal() -> String:
-	if run.bot_hp > 0:
-		return "向东进入前哨，击败 Grok 哨兵 →"
-	if run.bag == 0 and not run.module_owned and run.bank == 0:
-		return "靠近菱形噪声拾取 · 数字表示份数"
-	if active_slot == 1 and run.bag == RULES.bag_capacity:
-		if run.packets[0] + run.packets[1] > 0:
-			return "拆除东侧中继，再进入红色过载区 →" if run.relay_hp else "走进东侧红色过载区，观察复苏后的收益 →"
-		return "地面噪声已寄存 · 可再进过载区或按 Esc 重载核对"
-	if run.module_tried:
-		return "并行双束已试射 · 可按 Esc 选择其他路线"
-	if run.equipped:
-		return "向东前往标靶，试射并行双束 →"
-	if not run.cleaning_unlocked:
-		return "回小窝存放噪声 · 此档清洗尚未解锁" if run.bag else "噪声已存入 · 此档清洗尚未解锁"
-	return "返回小窝整备台，按 E 存入／清洗／装配 ←"
-
-func _draw() -> void:
-	MapView.draw_map(self)
+	hint_time = 3.5

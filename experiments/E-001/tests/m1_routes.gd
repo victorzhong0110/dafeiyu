@@ -31,25 +31,28 @@ func step_at(pos: Vector2) -> void:
 func volley_at(target: Vector2, shots: int) -> void:
 	for i in shots:
 		field.fire(field.run.at.direction_to(target))
-		field._physics_process(field.cooldown + 0.001)
+		for frame in 24:
+			field._physics_process(1.0 / 60.0)
+	for frame in 50:
+		field._physics_process(1.0 / 60.0)
 
 func defeat_guard() -> void:
-	step_at(field.ANCHOR)
+	step_at(field.World.ANCHOR)
 	check(field.run.anchor_lit, "checkpoint lit")
-	volley_at(field.BOT, field.RULES.bot_health)
+	volley_at(field.World.BOT, field.State.RULES.bot_health)
 	check(field.run.bot_hp == 0 and field.run.total_points() == 10, "fixed guard pays 10 on kill")
 	check(field.run.packets == PackedInt32Array([6, 4]), "two identifiable ground packets")
 	check(field.run.stats["参数规模"] == 3 and field.run.stats["算力吞吐"] == 4 and field.run.stats["显存带宽"] == 3, "Grok source vector")
 	check(not field.run.hit_bot(1) and field.run.total_points() == 10, "settled source pays only once")
-	step_at(field.LOOT[0])
-	step_at(field.LOOT[1])
+	step_at(field.World.LOOT[0])
+	step_at(field.World.LOOT[1])
 	check(field.run.bag == 6 and field.run.packets == PackedInt32Array([0, 4]), "full bag leaves four on ground")
 
 func die_on_hazard() -> void:
-	step_at(field.HAZARD)
+	step_at(field.World.HAZARD)
 	for i in 3:
 		field._physics_process(0.65)
-	check(field.run.at == field.ANCHOR and field.run.hp == field.RULES.player_health, "hazard revives at checkpoint")
+	check(field.run.at == field.World.ANCHOR and field.run.hp == field.State.RULES.player_health, "hazard revives at checkpoint")
 
 func verify() -> void:
 	slots = Slots.new("user://m1-qa-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
@@ -59,22 +62,27 @@ func verify() -> void:
 	defeat_guard()
 	field.interact()
 	check(field.run.bag == 6 and field.run.bank == 0, "deposit requires home")
-	step_at(field.HOME)
+	step_at(field.World.HOME)
 	field.interact()
 	check(field.run.bag == 0 and field.run.bank == 6, "A deposit")
 	field.interact()
 	check(field.run.module_owned and not field.run.equipped and field.run.bank == 0 and field.run.total_points() == 10, "A wash consumes noise without adding growth")
 	field.interact()
 	check(field.run.equipped, "A equips at home")
-	step_at(field.TARGET - Vector2(100, 0))
-	field.lines.clear()
+	step_at(field.World.TARGET - Vector2(100, 0))
+	field.world.flight.clear()
+	field.weapon.cooldown = 0
 	field.fire(Vector2.RIGHT)
-	check(field.lines.size() == 2 and field.target_flash > 0 and field.run.module_tried, "A fires two beams into the target")
+	var bubbles := field.world.flight.get_children().filter(func(b): return not b.finished)
+	check(bubbles.size() == 2 and not field.run.module_tried, "A emits two physical bubbles before impact")
+	for frame in 18:
+		field._physics_process(1.0 / 60.0)
+	check(field.run.module_tried, "A hits target after flight")
 	field.show_menu()
 	var saved_a := field.run.snapshot()
 	check(field.open_slot(1) and field.run.snapshot() == initial, "routes A and B have identical starts")
 	defeat_guard()
-	volley_at(field.RELAY, field.RULES.relay_health)
+	volley_at(field.World.RELAY, field.State.RULES.relay_health)
 	check(field.run.relay_hp == 0 and field.run.bank == 0, "B dismantles relay before dying")
 	var before_death := field.run.snapshot()
 	field.show_menu()
@@ -95,9 +103,9 @@ func verify() -> void:
 	enter_scene()
 	for i in 2:
 		check(field.open_slot(1) and field.run.snapshot() == first_death, "fresh scene / reload retains exact B snapshot")
-		step_at(field.LOOT[1])
+		step_at(field.World.LOOT[1])
 		check(field.run.bag == 6 and field.run.bank == 4, "settled ground packet cannot be collected")
-		step_at(field.ANCHOR)
+		step_at(field.World.ANCHOR)
 		field.show_menu()
 	check(field.open_slot(0) and field.run.snapshot() == saved_a, "B activity leaves A untouched")
 	die_on_hazard()
@@ -105,7 +113,7 @@ func verify() -> void:
 	field.show_menu()
 	check(field.open_slot(2) and not field.run.cleaning_unlocked, "C opens with cleaning locked")
 	defeat_guard()
-	step_at(field.HOME)
+	step_at(field.World.HOME)
 	field.interact()
 	field.interact()
 	check(field.run.bag == 0 and field.run.bank == 6 and not field.run.module_owned and not field.run.equipped, "locked profile stores but cannot spend noise")

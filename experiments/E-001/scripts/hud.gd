@@ -3,7 +3,9 @@ const LIGHT := Color("#e6f2ec")
 const MUTED := Color("#a9c7c3")
 const TEAL := Color("#88e3cf")
 const AMBER := Color("#ffd189")
-const SLOT_NAMES := ["A · 主动回窝", "B · 死亡续战", "C · 清洗未解锁"]
+const SLOT_NAMES := ["A · 主动回窝", "B · 死亡续战", "C · 清洗未解锁", "D · CoT 编排", "E · RSI 小窝", "主线 · 新旅程"]
+const Panels = preload("res://scripts/ui/kernel_panels.gd")
+var panels := Panels.new()
 var field
 var play_ui: Control
 var overlay: ColorRect
@@ -80,7 +82,7 @@ func bind(game) -> void:
 	context = placed(play_ui, Rect2(24, 70, 1025, 22), 15, MUTED)
 	notice = placed(play_ui, Rect2(24, 519, 1040, 25), 18, AMBER)
 	objective = placed(play_ui, Rect2(24, 550, 1030, 24), 16, LIGHT)
-	placed(play_ui, Rect2(24, 581, 1020, 20), 13, MUTED).text = "WASD / 方向键  移动      鼠标左键  瞄准射击      E  整备台交互      Esc  存档选择"
+	placed(play_ui, Rect2(24, 581, 1020, 20), 13, MUTED).text = "WASD / 方向键  移动     左键  射击     E  交互     F  选词条     Q  交支线     Tab  思考链     R  权重     Esc  返回"
 	overlay = ColorRect.new()
 	overlay.theme = ui_theme
 	overlay.color = Color("#102126")
@@ -91,7 +93,7 @@ func bind(game) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	slot_list = VBoxContainer.new()
 	slot_list.custom_minimum_size.x = 640
-	slot_list.add_theme_constant_override("separation", 12)
+	slot_list.add_theme_constant_override("separation", 7)
 	center.add_child(slot_list)
 	confirm = ConfirmationDialog.new()
 	confirm.theme = ui_theme
@@ -100,6 +102,8 @@ func bind(game) -> void:
 	confirm.cancel_button_text = "保留进度"
 	add_child(confirm)
 	confirm.confirmed.connect(func(): field.open_slot(reset_slot, true))
+	add_child(panels)
+	panels.setup(self, ui_theme)
 
 func show_slots() -> void:
 	play_ui.hide()
@@ -122,7 +126,7 @@ func show_slots() -> void:
 		if exists:
 			button(row, "重置", request_reset.bind(i))
 	menu_note = label(slot_list, 14, MUTED)
-	menu_note.text = "A、B 初始条件相同，各自自动保存。C 用于验证解锁清洗前的存放。"
+	menu_note.text = "A、B 起点相同。D、E 为隔离测试档。主线按章节解锁。"
 
 func request_reset(slot: int) -> void:
 	reset_slot = slot
@@ -136,22 +140,44 @@ func show_play() -> void:
 	overlay.hide()
 	play_ui.show()
 
+func close_panels() -> void:
+	panels.hide()
+
+func show_chain() -> void:
+	panels.open_chain()
+
+func show_rsi() -> void:
+	panels.open_rsi()
+
+func goal() -> String:
+	var s = field.run
+	if field.active_slot == 3: return "按 Tab 编排，按数字键入队，再按 Tab 发射；鼠标控制方向"
+	if field.active_slot == 4: return "小窝按 R 调整权重；首次完成前哨开启下一轮"
+	if s.bot_hp > 0: return "向东跨过锚点，击败 Grok 哨兵 →"
+	if field.active_slot == 1 and s.bag >= s.Stats.bag_capacity(s.stats):
+		if s.loot.total() > 0:
+			return "拆除东侧中继，再进入过载区 →" if s.relay_hp else "走进红色过载区，核对复苏后收益 →"
+		return "地面噪声已寄存，可再复苏、重载核对"
+	if s.bag == 0 and s.bank == 0 and not s.module_owned: return "靠近菱形噪声包，数字表示份数"
+	if field.active_slot == 5 and s.module_tried: return "向东拆三节点，进入 Grok 试验门；胜利后剥离 Gemini 托管壳 →"
+	if s.module_tried: return "双弹已命中 · 向东可继续验证设施与首领重试"
+	if s.equipped: return "向东前往标靶，试射并行弹丸 →"
+	return "返回小窝，按 E 存入／清洗／装配 ←"
+
 func refresh() -> void:
 	var s = field.run
-	zone.text = ["小窝", "Grok 前哨"][int(s.at.x >= field.BOUNDARY)] + "   /   " + SLOT_NAMES[field.active_slot]
-	vitals.text = "上下文  %d / %d      基础点  %d" % [s.hp, field.RULES.player_health, s.total_points()]
-	stats.text = "随身噪声  %d / %d      地面  %d      小窝库存  %d      模块  %s" % [s.bag, field.RULES.bag_capacity, s.packets[0] + s.packets[1], s.bank, "并行双束 · 已装配" if s.equipped else ("并行双束 · 待装配" if s.module_owned else "无")]
-	context.text = "参数规模 +%d     算力吞吐 +%d     显存带宽 +%d      /      中继 %s     锚点 %s" % [s.stats["参数规模"], s.stats["算力吞吐"], s.stats["显存带宽"], "已拆" if s.relay_hp == 0 else "在线", "边界" if s.anchor_lit else "小窝"]
-	objective.text = field.goal()
+	zone.text = ("Grok 前哨" if s.at.x >= field.World.BOUNDARY else "小窝") + "   /   " + SLOT_NAMES[field.active_slot]
+	vitals.text = "上下文  %d / %d      基础点  %.1f" % [s.hp, s.Stats.max_hp(s.stats), s.total_points()]
+	stats.text = "随身噪声  %d / %d      地面  %d      小窝库存  %d      当前武器  %s" % [s.bag,s.Stats.bag_capacity(s.stats),s.loot.total(),s.bank,s.Stats.CATALOG.attacks[s.mounted].name]
+	context.text = "参数 %.1f   吞吐 %.1f   带宽 %.1f    /    中继 %s   锚点 %s   CoT %s   RSI %s" % [s.stats["参数规模"],s.stats["算力吞吐"],s.stats["显存带宽"],"已拆" if s.relay_hp == 0 else "在线","边界" if s.anchor_lit else "小窝","已开" if s.cot_unlocked() else "锁定","已开" if s.rsi.enabled() else "锁定"]
+	objective.text = goal()
 	notice.text = field.storage_error if field.storage_error != "" else (field.hint if field.hint_time > 0 else "")
-	if notice.text == "" and field.at_home():
-		if s.bag:
-			notice.text = "E   存入噪声"
-		elif s.module_owned:
-			notice.text = "E   装配 / 卸下并行双束"
-		elif s.cleaning_unlocked:
-			notice.text = "E   清洗库存噪声"
-		else:
-			notice.text = "清洗尚未解锁"
-	if notice.text == "" and field.run.at.distance_to(field.HAZARD) < 85:
+	if notice.text == "" and field.home.in_range(s):
+		var title: String = s.Stats.CATALOG.attacks[field.home.selection].name
+		if s.bag: notice.text = "E   存入噪声"
+		elif not s.cleaning_unlocked: notice.text = "击败哨兵后按 Q 交清洗支线" if field.active_slot == 5 else "此测试档清洗未解锁"
+		else: notice.text = "E   %s%s     F   选择词条" % ["装配／卸下 " if s.learned.has(field.home.selection) else "清洗 ", title]
+	if notice.text == "" and s.at.distance_to(field.World.HAZARD) < 85:
 		notice.text = "过载区 · 持续受到伤害"
+	if field.cot.editing:
+		panels.refresh_queue()

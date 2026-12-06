@@ -12,7 +12,6 @@ func path_for(slot: int) -> String:
 func load_into(slot: int, state: State) -> Error:
 	var path := path_for(slot)
 	if not FileAccess.file_exists(path):
-		state.cleaning_unlocked = slot != 2
 		return ERR_FILE_NOT_FOUND
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:

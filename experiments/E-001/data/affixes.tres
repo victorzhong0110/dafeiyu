@@ -1,0 +1,27 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/affixes/catalog.gd" id="1"]
+[resource]
+script = ExtResource("1")
+attributes = PackedStringArray("参数规模", "算力吞吐", "上下文容量", "显存带宽", "量化精度", "自我改进能力")
+attacks = {
+"auto": {"name":"自回归连射","speed":500.0,"radius":5.0},
+"parallel": {"name":"并行多头","speed":470.0,"radius":5.0,"angles":[-0.055,0.055]},
+"focus": {"name":"注意力聚焦","speed":675.0,"radius":6.0,"pierce":1,"status":"overheat"},
+"rag": {"name":"检索增强","speed":355.0,"radius":7.0,"steer":3.0,"status":"latency"},
+"deflect": {"name":"多模态偏折","speed":500.0,"radius":5.0,"bounce":1,"status":"hallucination"}
+}
+enemy_states = {
+"overheat":{"name":"过热降频","duration":1.1,"clock":0.0},
+"hallucination":{"name":"幻觉","duration":1.8,"aim_offset":0.42},
+"injection":{"name":"提示词注入","duration":1.2,"aim_offset":0.75},
+"loop":{"name":"死循环","duration":0.8,"clock":0.0},
+"latency":{"name":"高延迟","duration":2.0,"clock":0.4},
+"alignment":{"name":"对齐锁死","duration":0.7,"clock":0.0}
+}
+player_states = {
+"thinking":{"name":"思考链激活态","duration":2.0},
+"overfit":{"name":"过拟合","duration":2.5,"spread":1.8},
+"oom":{"name":"显存溢出","duration":1.25,"clock":0.0},
+"cold":{"name":"冷启动","duration":0.5,"clock":0.65},
+"compressed":{"name":"上下文压缩态","duration":2.0}
+}

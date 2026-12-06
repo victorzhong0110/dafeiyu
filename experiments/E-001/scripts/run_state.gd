@@ -1,54 +1,99 @@
 extends RefCounted
-## Per-slot campaign state; packets use fixed source slots on the M1 map.
+## Durable campaign aggregate. Live projectiles, status timers and boss attempts never enter this snapshot.
+const Stats = preload("res://scripts/stats/vector.gd")
+const RSI = preload("res://scripts/stats/rsi.gd")
+const Chapters = preload("res://scripts/world/chapter_rules.gd")
 const RULES = preload("res://data/m1.tres")
 const HOME := Vector2(210, 325)
 const ANCHOR := Vector2(760, 335)
-const SCHEMA := 1
-
+const SCHEMA := 2
+const Loot = preload("res://scripts/world/loot.gd")
+const GUARD_DROPS := [Vector2(998,294), Vector2(1110,332)]
+var stats := Stats.blank()
+var rsi := RSI.new()
+var chapters := Chapters.new()
 var cleaning_unlocked := true
-var stats := {"参数规模": 0, "算力吞吐": 0, "上下文容量": 0, "显存带宽": 0, "量化精度": 0, "自我改进能力": 0}
+var learned := PackedStringArray(["auto"])
+var mounted := "auto"
+var module_tried := false
+var module_owned: bool:
+	get: return learned.has("parallel")
+var equipped: bool:
+	get: return mounted == "parallel"
 var bot_hp: int = RULES.bot_health
 var relay_hp: int = RULES.relay_health
-var packets := PackedInt32Array([0, 0])
+var loot := Loot.new()
+var packets: PackedInt32Array:
+	get: return PackedInt32Array([loot.amount("grok_guard/0"),loot.amount("grok_guard/1")])
 var bag := 0
 var bank := 0
-var module_owned := false
-var module_tried := false
-var equipped := false
 var anchor_lit := false
 var at := HOME
 var hp: int = RULES.player_health
 
-func total_points() -> int:
-	var total := 0
-	for value in stats.values():
-		total += int(value)
-	return total
+func seed(slot: int) -> void:
+	cleaning_unlocked = slot not in [2, 5]
+	if slot == 3:
+		chapters.mark("cot_lab")
+		bank = 18
+		for id in ["parallel", "focus", "rag"]:
+			craft(id)
+	elif slot == 4:
+		for key in ["参数规模", "算力吞吐", "上下文容量", "显存带宽", "量化精度"]:
+			stats[key] = 20.0
+		hp = Stats.max_hp(stats)
+		rsi.start("rsi_lab", stats)
+
+func cot_unlocked() -> bool:
+	return chapters.cleared.has("grok_victory") or chapters.cleared.has("cot_lab")
+
+func total_points() -> float:
+	return Stats.total(stats)
+
+func complete(id: String) -> bool:
+	if not chapters.mark(id):
+		return false
+	if rsi.enabled() or id == "gemini_released":
+		rsi.start(id, stats)
+	return true
+
+func finish_outpost() -> void:
+	if bot_hp == 0 and relay_hp == 0:
+		complete("first_outpost")
+
+func settle_reward(id: String, teacher: Dictionary, positions: Array, amounts: PackedInt32Array) -> bool:
+	if positions.size() != amounts.size() or not chapters.personal_yield(id) or not chapters.mark("reward/" + id):
+		return false
+	rsi.earn(stats, teacher)
+	for i in positions.size():
+		loot.place("%s/%d" % [id,i], positions[i], amounts[i])
+	return true
 
 func hit_bot(amount: int) -> bool:
-	if bot_hp == 0:
+	if bot_hp == 0 or amount <= 0:
 		return false
 	bot_hp = maxi(0, bot_hp - amount)
 	if bot_hp == 0:
-		for key in RULES.grok_growth:
-			stats[key] += RULES.grok_growth[key]
-		packets = RULES.packet_sizes.duplicate()
+		settle_reward("grok_guard", RULES.grok_growth, GUARD_DROPS, RULES.packet_sizes)
+		finish_outpost()
 	return true
 
-func collect(index: int) -> int:
-	var quantity := mini(packets[index], RULES.bag_capacity - bag)
+func win_grok(drop_at: Vector2) -> bool:
+	if chapters.cleared.has("grok_victory"):
+		return false
+	settle_reward("grok_boss", RULES.grok_growth, [drop_at], PackedInt32Array([RULES.module_cost]))
+	return complete("grok_victory")
+
+func collect(id: String) -> int:
+	var quantity := loot.take(id, Stats.bag_capacity(stats) - bag)
 	bag += quantity
-	packets[index] -= quantity
 	return quantity
 
 func respawn() -> int:
-	var delivered := 0
-	for i in packets.size():
-		delivered += packets[i]
-		packets[i] = 0
+	var delivered := loot.settle_all()
 	bank += delivered
 	at = ANCHOR if anchor_lit else HOME
-	hp = RULES.player_health
+	hp = Stats.max_hp(stats)
 	return delivered
 
 func deposit() -> int:
@@ -57,51 +102,81 @@ func deposit() -> int:
 	bag = 0
 	return amount
 
-func clean() -> bool:
-	if not cleaning_unlocked or module_owned or bank < RULES.module_cost:
+func craft(id: String) -> bool:
+	if not cleaning_unlocked or learned.has(id) or not Stats.CATALOG.attacks.has(id) or bank < RULES.module_cost:
 		return false
 	bank -= RULES.module_cost
-	module_owned = true
-	return true
-
-func toggle_module() -> bool:
-	if not module_owned:
-		return false
-	equipped = not equipped
+	learned.append(id)
 	return true
 
 func snapshot() -> Dictionary:
-	return {"schema": SCHEMA, "cleaning": cleaning_unlocked, "stats": stats.duplicate(),
-		"bot": bot_hp, "relay": relay_hp, "packets": packets.duplicate(), "bag": bag, "bank": bank,
-		"module": module_owned, "tried": module_tried, "equipped": equipped, "anchor": anchor_lit, "at": at, "hp": hp}
+	return {"schema":SCHEMA, "cleaning":cleaning_unlocked, "stats":stats.duplicate(),
+		"bot":bot_hp, "relay":relay_hp, "drops":loot.entries.duplicate(true), "bag":bag, "bank":bank,
+		"learned":learned.duplicate(), "mounted":mounted, "tried":module_tried, "anchor":anchor_lit,
+		"at":at, "hp":hp, "rsi":rsi.snapshot(), "world":chapters.snapshot()}
 
-func restore(d: Dictionary) -> bool:
+func migrate_v1(old: Dictionary) -> Dictionary:
+	if typeof(old.get("module")) != TYPE_BOOL or typeof(old.get("equipped")) != TYPE_BOOL or (old.equipped and not old.module):
+		return {}
+	var d := old.duplicate(true)
+	d.schema = SCHEMA
+	d.learned = PackedStringArray(["auto", "parallel"] if old.module else ["auto"])
+	d.mounted = "parallel" if old.equipped else "auto"
+	var past := Chapters.new()
+	if typeof(old.get("packets")) != TYPE_PACKED_INT32_ARRAY or old.packets.size() != 2:
+		return {}
+	var items := Loot.new()
+	for i in old.packets.size():
+		if old.packets[i] < 0 or old.packets[i] > RULES.packet_sizes[i]:
+			return {}
+		items.place("grok_guard/%d" % i, GUARD_DROPS[i], old.packets[i])
+	d.drops = items.entries
+	if old.get("bot") == 0:
+		past.mark("reward/grok_guard")
+	if old.get("relay") == 0:
+		past.mark("relay")
+		if old.get("bot") == 0:
+			past.mark("first_outpost")
+	d.world = past.snapshot()
+	d.rsi = RSI.new().snapshot()
+	return d
+
+func restore(raw: Dictionary) -> bool:
+	var d := migrate_v1(raw) if raw.get("schema") == 1 else raw
 	var shape := snapshot()
 	for key in shape:
-		if not d.has(key) or typeof(d[key]) != typeof(shape[key]):
+		if typeof(d.get(key)) != typeof(shape[key]):
 			return false
-	if d.schema != SCHEMA or d.packets.size() != packets.size() or not d.at.is_finite():
+	if d.schema != SCHEMA or not Stats.valid(d.stats) or not d.at.is_finite():
 		return false
-	for key in stats:
-		if typeof(d.stats.get(key)) != TYPE_INT or d.stats[key] < 0:
+	if d.bag < 0 or d.bank < 0 or d.hp <= 0 or d.hp > Stats.max_hp(d.stats):
+		return false
+	if d.bot < 0 or d.bot > RULES.bot_health or d.relay < 0 or d.relay > RULES.relay_health:
+		return false
+	if not d.learned.has("auto") or not d.learned.has(d.mounted):
+		return false
+	for id in d.learned:
+		if not Stats.CATALOG.attacks.has(id):
 			return false
-	if d.bag < 0 or d.bag > RULES.bag_capacity or d.bank < 0 or d.hp <= 0 or d.hp > RULES.player_health:
+	var next_loot := Loot.new()
+	if not next_loot.restore(d.drops):
 		return false
-	if d.bot < 0 or d.bot > RULES.bot_health or d.relay < 0 or d.relay > RULES.relay_health or (d.equipped and not d.module):
+	var next_rsi := RSI.new()
+	var next_world := Chapters.new()
+	if not next_rsi.restore(d.rsi) or not next_world.restore(d.world):
 		return false
-	for i in packets.size():
-		if d.packets[i] < 0 or d.packets[i] > RULES.packet_sizes[i]:
-			return false
+	rsi = next_rsi
+	chapters = next_world
 	cleaning_unlocked = d.cleaning
 	stats = d.stats.duplicate()
 	bot_hp = d.bot
 	relay_hp = d.relay
-	packets = d.packets.duplicate()
+	loot = next_loot
 	bag = d.bag
 	bank = d.bank
-	module_owned = d.module
+	learned = d.learned.duplicate()
+	mounted = d.mounted
 	module_tried = d.tried
-	equipped = d.equipped
 	anchor_lit = d.anchor
 	at = d.at
 	hp = d.hp
