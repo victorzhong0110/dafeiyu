@@ -1,5 +1,7 @@
 # T-001 · Astra 从零构建《大肥鱼》Godot 4 核心内核（E-001）
 
+> 后续开发沿用 E-001，按 [0007](../decisions/0007-gameplay-and-reuse.md) 复用现有与 GitHub 开源实现。「从零」描述最初建项，不要求重写通用功能。后续对照、顺序与验收见 [T-002](./T-002-gameplay-validation.md)。
+
 - **阶段、授权出处或决定链接**：阶段②（产品定义与预制作）· [0002 仓库布局](../decisions/0002-repository-layout.md) · [0003](../decisions/0003-stage2-core-loop-and-factions.md) · [0004](../decisions/0004-seamless-arpg-and-home-base.md) · [0005](../decisions/0005-growth-death-and-playtest.md) · [0006](../decisions/0006-boss-retry-and-world-progress.md)
 - **负责人／接线人、协作者**：Astra（Godot 技术开发）；制作人兼主设（验收对接）
 - **基础提交、分支、目标工程路径**：新建独立实验工程 `experiments/E-001/`（**严禁修改或污染 `dafeiyu/` 基线及 `game/` 正式目录**）
