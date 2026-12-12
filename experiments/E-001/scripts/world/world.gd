@@ -113,12 +113,10 @@ func on_hit(id: String, bubble, point: Vector2) -> void:
 			if not run.chapters.mark(id): return
 			message = "设施停机"
 		"target":
-			save_needed = false
 			message = "命中"
-			if bubble.attack == "parallel" and not run.module_tried:
-				run.module_tried = true
-				save_needed = true
-				notice.emit("并行弹丸命中标靶")
+			save_needed = run.record_trial(bubble.attack)
+			if save_needed:
+				notice.emit("%s命中标靶" % Stats.CATALOG.attacks[bubble.attack].name)
 		"boss":
 			save_needed = false
 			if not boss.active: return

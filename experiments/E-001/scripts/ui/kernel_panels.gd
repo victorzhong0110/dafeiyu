@@ -1,4 +1,5 @@
 extends PanelContainer
+const Stats = preload("res://scripts/stats/vector.gd")
 var hud
 var game
 var body: VBoxContainer
@@ -79,6 +80,8 @@ func open_rsi() -> void:
 	row.add_child(amount)
 	hud.button(row, "提交搬点", commit_transfer)
 	preview = hud.label(body, 16, hud.AMBER)
+	preview.custom_minimum_size.x = 640
+	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var line := HBoxContainer.new()
 	body.add_child(line)
 	hud.label(line, 16, hud.MUTED).text = "未来成长偏好"
@@ -108,13 +111,47 @@ func refresh_rsi() -> void:
 	for key in game.Stats.CATALOG.attributes:
 		values.append("%s %.1f" % [key,s.stats[key]])
 	summary.text = "轮 %d    总权重 %.1f    可搬 %.1f    未来可选 %.0f%%\n%s" % [s.rsi.rounds.size(),s.total_points(),s.rsi.available(),100*s.rsi.fraction(),"   ".join(values)]
-	var cost: float = s.rsi.cost(s.stats, proposal())
-	preview.text = "预览超出属性或余额" if cost < 0 else "预览将使用 %.1f，提交后剩余 %.1f" % [cost,s.rsi.available()-cost]
+	var next := proposal()
+	var cost: float = s.rsi.cost(s.stats, next)
+	if cost < 0:
+		preview.text = "预览超出属性或余额"
+		return
+	var lines := PackedStringArray()
+	lines.append("使用 %.1f，剩余 %.1f · 移回需再使用额度" % [cost, maxf(0.0,s.rsi.available()-cost)])
+	var changes := effect_changes(s.stats, next)
+	if not changes.is_empty():
+		lines.append("   ".join(changes))
+	var excess: int = s.overflow_for(next)
+	if excess > 0:
+		lines.append("超出容量的 %d 份噪声将存入小窝" % excess)
+	preview.text = "\n".join(lines)
+
+func effect_changes(before: Dictionary, after: Dictionary) -> PackedStringArray:
+	var changes := PackedStringArray()
+	for pair in [
+		["弹丸伤害 %d→%d", Stats.power(before), Stats.power(after)],
+		["射击间隔 %.1f→%.1f ms", 1000*Stats.interval(before), 1000*Stats.interval(after)],
+		["移动 %.1f→%.1f px/s", Stats.movement(before), Stats.movement(after)],
+		["散射 %.2f→%.2f mrad", 1000*Stats.dispersion(before), 1000*Stats.dispersion(after)],
+		["上下文 %d→%d", Stats.max_hp(before), Stats.max_hp(after)],
+		["随身容量 %d→%d", Stats.bag_capacity(before), Stats.bag_capacity(after)],
+		["队列 %d→%d", Stats.queue_size(before), Stats.queue_size(after)],
+	]:
+		if pair[1] != pair[2]:
+			changes.append(pair[0] % [pair[1],pair[2]])
+	if before["自我改进能力"] != after["自我改进能力"]:
+		changes.append("自改下一轮生效")
+	return changes
 
 func commit_transfer() -> void:
+	var old_bag: int = game.run.bag
 	if game.home.redistribute(game.run, proposal()):
-		game.persist()
+		var stored: int = old_bag - game.run.bag
 		outcome.text = "权重已提交"
+		if stored > 0:
+			outcome.text += " · 已存入小窝 %d 份" % stored
+		if not game.persist():
+			outcome.text = game.storage_error
 	else:
 		outcome.text = "提交未生效 · 核对可用权重与本轮余额"
 	refresh_rsi()
@@ -125,5 +162,4 @@ func save_preference() -> void:
 		weights = game.Stats.blank()
 		weights[future.get_item_text(future.selected)] = 1.0
 	if game.home.prefer(game.run, weights):
-		game.persist()
-		outcome.text = "偏好已保存，从下一笔蒸馏起生效"
+		outcome.text = "偏好已保存，从下一笔蒸馏起生效" if game.persist() else game.storage_error
