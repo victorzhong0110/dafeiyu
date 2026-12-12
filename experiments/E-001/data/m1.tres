@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+grok_growth = {"参数规模": 3, "算力吞吐": 4, "显存带宽": 3}
+packet_sizes = PackedInt32Array(6, 4)
+bag_capacity = 6
+module_cost = 6
