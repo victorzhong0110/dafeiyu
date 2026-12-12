@@ -149,17 +149,52 @@ func show_chain() -> void:
 func show_rsi() -> void:
 	panels.open_rsi()
 
+func story_goal(s) -> String:
+	var home: bool = field.home.in_range(s)
+	var done: Array = s.chapters.cleared
+	if done.has("gemini_released"):
+		return "Gemma 已接管 · 按 R 调整权重" if home else "Gemma 已接管 · 回小窝按 R 调整权重 ←"
+	if done.has("grok_victory"):
+		return "思考链已解锁 · 击破 Gemini 托管壳"
+	if field.world.boss.active:
+		return "Grok · 护盾熄灭时射击"
+	if s.chapters.colossus_offline():
+		return "三节点已拆 · 靠近 Grok 试验门按 E"
+	# The trial is optional. Follow the player past it as soon as they start clearing nodes.
+	if s.trial_complete() or done.has("relay") or done.has("power") or done.has("cooling"):
+		var remaining := PackedStringArray()
+		if not done.has("relay"): remaining.append("中继")
+		if not done.has("power"): remaining.append("供电")
+		if not done.has("cooling"): remaining.append("散热")
+		return "拆除剩余节点 · " + "、".join(remaining)
+	if s.bot_hp > 0:
+		return "向东跨过锚点，击败 Grok 哨兵 →" if s.at.x < field.World.ANCHOR.x else "击败 Grok 哨兵"
+	if home and s.bag > 0:
+		return "按 E 存入 %d 份噪声" % s.bag
+	if home and not s.cleaning_unlocked:
+		return "按 Q 交支线，解锁清洗"
+	if s.mounted != "auto":
+		return "前往标靶，试射%s" % s.Stats.CATALOG.attacks[s.mounted].name
+	if s.learned.size() > 1:
+		return "按 E 装配词条" if home and s.learned.has(field.home.selection) else "小窝按 F 选择已获得的词条，再按 E 装配"
+	var need: int = s.RULES.module_cost - s.bank - s.bag
+	if need > 0 and s.loot.total() > 0:
+		return "清洗需 %d 份 · 前哨再拾取 %d 份噪声" % [s.RULES.module_cost, need]
+	if not home:
+		return "返回小窝，按 E 存入噪声" if s.bag else "返回小窝整备 ←"
+	return "按 F 选择词条，按 E 清洗"
+
 func goal() -> String:
 	var s = field.run
 	if field.active_slot == 3: return "按 Tab 编排，按数字键入队，再按 Tab 发射；鼠标控制方向"
 	if field.active_slot == 4: return "小窝按 R 调整权重；首次完成前哨开启下一轮"
+	if field.active_slot == 5: return story_goal(s)
 	if s.bot_hp > 0: return "向东跨过锚点，击败 Grok 哨兵 →"
 	if field.active_slot == 1 and s.bag >= s.Stats.bag_capacity(s.stats):
 		if s.loot.total() > 0:
 			return "拆除东侧中继，再进入过载区 →" if s.relay_hp else "走进红色过载区，核对复苏后收益 →"
 		return "地面噪声已寄存，可再复苏、重载核对"
 	if s.bag == 0 and s.bank == 0 and not s.module_owned: return "靠近菱形噪声包，数字表示份数"
-	if field.active_slot == 5 and s.module_tried: return "向东拆三节点，进入 Grok 试验门；胜利后剥离 Gemini 托管壳 →"
 	if s.module_tried: return "双弹已命中 · 向东可继续验证设施与首领重试"
 	if s.equipped: return "向东前往标靶，试射并行弹丸 →"
 	return "返回小窝，按 E 存入／清洗／装配 ←"
@@ -175,7 +210,13 @@ func refresh() -> void:
 	if notice.text == "" and field.home.in_range(s):
 		var title: String = s.Stats.CATALOG.attacks[field.home.selection].name
 		if s.bag: notice.text = "E   存入噪声"
-		elif not s.cleaning_unlocked: notice.text = "击败哨兵后按 Q 交清洗支线" if field.active_slot == 5 else "此测试档清洗未解锁"
+		elif not s.cleaning_unlocked:
+			if field.active_slot != 5:
+				notice.text = "此测试档清洗未解锁"
+			elif s.bot_hp == 0:
+				notice.text = "Q   交清洗支线"
+			elif not s.cot_unlocked():
+				notice.text = "清洗支线 · 击败 Grok 哨兵后回小窝"
 		else: notice.text = "E   %s%s     F   选择词条" % ["装配／卸下 " if s.learned.has(field.home.selection) else "清洗 ", title]
 	if notice.text == "" and s.at.distance_to(field.World.HAZARD) < 85:
 		notice.text = "过载区 · 持续受到伤害"

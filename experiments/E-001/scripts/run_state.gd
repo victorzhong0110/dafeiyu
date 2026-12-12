@@ -8,14 +8,14 @@ const HOME := Vector2(210, 325)
 const ANCHOR := Vector2(760, 335)
 const SCHEMA := 2
 const Loot = preload("res://scripts/world/loot.gd")
-const GUARD_DROPS := [Vector2(998,294), Vector2(1110,332)]
+const GUARD_DROPS := [Vector2(998, HOME.y), Vector2(1110,332)]
 var stats := Stats.blank()
 var rsi := RSI.new()
 var chapters := Chapters.new()
 var cleaning_unlocked := true
 var learned := PackedStringArray(["auto"])
 var mounted := "auto"
-var module_tried := false
+var module_tried := false # Original parallel-only trial, still used by route A.
 var module_owned: bool:
 	get: return learned.has("parallel")
 var equipped: bool:
@@ -46,6 +46,17 @@ func seed(slot: int) -> void:
 
 func cot_unlocked() -> bool:
 	return chapters.cleared.has("grok_victory") or chapters.cleared.has("cot_lab")
+
+func trial_complete() -> bool:
+	return module_tried or chapters.cleared.has("module_trial")
+
+func record_trial(attack: String) -> bool:
+	if attack == "auto" or not learned.has(attack):
+		return false
+	if attack == "parallel" and not module_tried:
+		module_tried = true
+		return true
+	return not trial_complete() and chapters.mark("module_trial")
 
 func total_points() -> float:
 	return Stats.total(stats)
@@ -101,6 +112,15 @@ func deposit() -> int:
 	bank += bag
 	bag = 0
 	return amount
+
+func overflow_for(proposed: Dictionary) -> int:
+	return maxi(0, bag - Stats.bag_capacity(proposed))
+
+func store_overflow() -> int:
+	var excess := overflow_for(stats)
+	bag -= excess
+	bank += excess
+	return excess
 
 func craft(id: String) -> bool:
 	if not cleaning_unlocked or learned.has(id) or not Stats.CATALOG.attacks.has(id) or bank < RULES.module_cost:
@@ -174,6 +194,7 @@ func restore(raw: Dictionary) -> bool:
 	loot = next_loot
 	bag = d.bag
 	bank = d.bank
+	store_overflow() # Prior v2 snapshots could contain more than the reduced capacity.
 	learned = d.learned.duplicate()
 	mounted = d.mounted
 	module_tried = d.tried

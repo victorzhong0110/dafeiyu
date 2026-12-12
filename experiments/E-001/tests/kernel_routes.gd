@@ -280,6 +280,91 @@ func extensions() -> void:
 	check(hits == ["first","second"] and ricochet.finished, "deflection reaches a different target without paying twice")
 	ricochet.free()
 
+func campaign_guidance() -> void:
+	# Enter through the same horizontal line that the arrows show. Only this
+	# fixture settles the guard directly; the target must take live shots.
+	for first in ["parallel", "focus", "rag", "deflect"]:
+		check(field.open_slot(5, true), "fresh campaign " + first)
+		var s := field.run
+		s.hit_bot(5)
+		for step in 300:
+			if s.at.x >= 1150: break
+			field.world.walk(Vector2.RIGHT, 1.0/60.0)
+			frames(1)
+		check(s.bag == 6 and s.loot.total() == 4, "straight route funds one craft")
+		s.at = State.HOME
+		field.interact()
+		check(field.hud.goal().contains("Q"), "quest before cleaning")
+		editor_key(KEY_Q)
+		for i in 4:
+			if field.home.selection == first:
+				break
+			editor_key(KEY_F)
+		field.interact()
+		field.interact()
+		check(s.mounted == first and field.hud.goal().contains("标靶"), "trial offered for " + first)
+		s.at = World.TARGET - Vector2(100,0)
+		click_shot(World.TARGET)
+		check(s.trial_complete() and field.hud.goal().contains("节点"), "trial confirmed by impact " + first)
+		check(s.module_tried == (first == "parallel"), "A retains its specific double-shot marker")
+		field.show_menu()
+		check(field.open_slot(5) and field.run.trial_complete(), "trial survives reload " + first)
+	check(field.open_slot(5, true), "new optional route")
+	check(not field.run.record_trial("auto") and not field.run.record_trial("focus"), "starter and unowned attacks cannot complete a trial")
+	var skipped := field.run
+	skipped.hit_bot(5)
+	skipped.collect("grok_guard/1")
+	field.interact()
+	editor_key(KEY_Q)
+	check(field.hud.goal().contains("再拾取 2 份"), "four units need two more")
+	skipped.chapters.mark("power")
+	check(not field.hud.goal().contains("供电") and field.hud.goal().contains("散热"), "only live nodes listed")
+	skipped.chapters.mark("relay")
+	skipped.chapters.mark("cooling")
+	check(field.hud.goal().contains("试验门"), "no mandatory trial")
+	check(skipped.win_grok(World.BOSS_AT) and field.hud.goal().contains("托管壳"), "next objective after Grok")
+	skipped.complete("gemini_released")
+	field.show_menu()
+	check(field.open_slot(5) and field.hud.goal().contains("按 R") and not field.hud.notice.text.contains("击败哨兵"), "reload completed story without stale directions")
+
+func rsi_feedback() -> void:
+	check(field.open_slot(5, true), "fresh story for threshold preview")
+	var s := field.run
+	s.hit_bot(5)
+	s.win_grok(World.BOSS_AT)
+	s.complete("gemini_released")
+	editor_key(KEY_R)
+	var panel = field.hud.panels
+	panel.amount.value = 0.1
+	check(panel.preview.text.contains("伤害 3→2") and panel.preview.text.contains("下一轮"), "shows power cliff and delayed benefit")
+	check(s.rsi.available() == 2 and Stats.power(s.stats) == 3, "preview does not move points")
+	panel.commit_transfer()
+	check(Stats.power(s.stats) == 2 and is_equal_approx(s.rsi.available(),1.9), "commit agrees with preview")
+	check(field.open_slot(4, true), "fresh RSI capacity test")
+	s = field.run
+	s.hit_bot(5)
+	s.collect("grok_guard/0")
+	s.collect("grok_guard/1")
+	editor_key(KEY_R)
+	panel.source.select(2)
+	panel.amount.value = 0.1
+	check(s.bag == 10 and s.bank == 0 and panel.preview.text.contains("容量 10→9") and panel.preview.text.contains("1 份噪声"), "overflow disclosed without moving cargo")
+	panel.amount.value = 11
+	panel.commit_transfer()
+	check(s.bag == 10 and s.bank == 0 and s.rsi.available() == 10, "rejected proposal leaves inventory and budget untouched")
+	panel.amount.value = 0.1
+	panel.commit_transfer()
+	check(s.bag == 9 and s.bank == 1 and panel.outcome.text.contains("1 份"), "only excess is stored")
+	var old := s.snapshot()
+	old.bag = 10
+	old.bank = 0
+	var recovered := State.new()
+	check(recovered.restore(old) and recovered.bag == 9 and recovered.bank == 1, "pre-fix overfull v2 saves keep the total")
+	field.show_menu()
+	check(field.open_slot(4) and field.run.bag == 9 and field.run.bank == 1, "no second deposit on reload")
+	field.interact()
+	check(field.run.bag == 0 and field.run.bank == 10, "manual deposit accounts for all ten")
+
 func verify() -> void:
 	slots = Slots.new("user://kernel-qa-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
 	mount_scene()
@@ -288,6 +373,8 @@ func verify() -> void:
 	rsi_route()
 	boss_route()
 	extensions()
+	campaign_guidance()
+	rsi_feedback()
 	field.show_menu()
 	field.free()
 	for i in 6:

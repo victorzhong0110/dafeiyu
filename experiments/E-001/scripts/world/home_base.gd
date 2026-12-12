@@ -35,6 +35,7 @@ func redistribute(s: State, proposed: Dictionary) -> bool:
 	if not in_range(s) or not s.rsi.commit(s.stats, proposed):
 		return false
 	s.hp = mini(s.hp, s.Stats.max_hp(s.stats))
+	s.store_overflow()
 	return true
 
 func prefer(s: State, weights: Dictionary) -> bool:

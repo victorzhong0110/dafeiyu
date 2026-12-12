@@ -81,7 +81,9 @@ func open_slot(slot: int, fresh: bool = false) -> bool:
 	last_saved_pos = run.at
 	hud.show_play()
 	update_camera()
-	announce(["向东进入 Grok 前哨","满包后拆中继，再走进过载区","清洗锁定，可先带回噪声","按 Tab 编排思考链，数字键加入词条","小窝内按 R 编辑权重与未来成长","向东击败哨兵，带回噪声开启清洗支线"][slot])
+	hint_time = 0.0
+	if slot != 5:
+		announce(["向东进入 Grok 前哨","满包后拆中继，再走进过载区","清洗锁定，可先带回噪声","按 Tab 编排思考链，数字键加入词条","小窝内按 R 编辑权重与未来成长"][slot])
 	hud.refresh()
 	return true
 
